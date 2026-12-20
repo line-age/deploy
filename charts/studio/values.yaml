@@ -41,12 +41,14 @@ backend:
   keyRing:
     persistence:
       enabled: true
-      # Use an existing claim instead of making one.
+      # Use an existing claim instead of making one. accessModes must then say what that
+      # claim's modes are: the chart reads them to choose the update strategy and to allow
+      # more than one replica, and cannot see the claim itself.
       existingClaim: ""
       storageClass: ""
       accessModes: [ReadWriteOnce]
       size: 64Mi
-  # More than one replica needs a ReadWriteMany key ring.
+  # More than one replica needs the key ring kept (persistence on) and ReadWriteMany.
   replicaCount: 1
   resources: {}
   #  requests: {cpu: 50m, memory: 128Mi}

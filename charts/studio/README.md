@@ -35,9 +35,16 @@ The backend encrypts every session cookie with ASP.NET Core Data Protection keys
 `/keys`. They must outlive a restart, or everyone is signed out, so by default the chart
 makes a small PersistentVolumeClaim for them, kept on uninstall (`helm.sh/resource-policy:
 keep`). With a ReadWriteOnce claim the backend runs one replica and is replaced with the
-`Recreate` strategy; more replicas need a ReadWriteMany claim, and the chart refuses
-otherwise. The keys are written unencrypted, readable by the backend's user only. Deleting
-them signs everyone out at once.
+`Recreate` strategy; more replicas need the key ring kept and ReadWriteMany, and the chart
+refuses otherwise, persistence off included, since each replica would then make its own keys
+and sign-in would fail whenever a request reached another pod. With `existingClaim`, set
+`accessModes` to that claim's modes: the chart cannot see the claim, and reads `accessModes`
+to choose the strategy and the replica limit.
+
+The keys are written unencrypted, readable by the backend's user and, through `fsGroup`, its
+group. Treat the volume and any backup of it as credentials: with the keys, a session cookie
+can be decrypted, and the cookie holds the person's GitHub token. Deleting them signs everyone
+out at once.
 
 ## Values
 
@@ -51,7 +58,7 @@ them signs everyone out at once.
 | `github.revokeTimeoutSeconds` | `""` | how long Sign out waits for GitHub; the backend's default is 3 |
 | `image.tag` | the chart's `appVersion` (`main`) | one tag for both images; pin `sha-<commit>` |
 | `backend.image.repository`, `frontend.image.repository` | `ghcr.io/line-age/studio-backend`, `-frontend` | |
-| `backend.keyRing.persistence.*` | on, `64Mi`, `ReadWriteOnce` | `existingClaim`, `storageClass`, `accessModes`, `size` |
+| `backend.keyRing.persistence.*` | on, `64Mi`, `ReadWriteOnce` | `existingClaim`, `storageClass`, `accessModes` (with `existingClaim`, that claim's modes), `size` |
 | `frontend.mapbox.token` | `""` | the public (`pk.`) Mapbox token, or `frontend.mapbox.existingSecret` and `.tokenKey` |
 | `frontend.storeNetwork` | `""` | the network Studio opens on; empty is Studio's default |
 | `service.type`, `.port` | `ClusterIP`, `80` | |

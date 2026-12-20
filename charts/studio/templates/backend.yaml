@@ -1,6 +1,6 @@
 {{- $p := .Values.backend.keyRing.persistence }}
-{{- if and $p.enabled (gt (int .Values.backend.replicaCount) 1) (not (has "ReadWriteMany" $p.accessModes)) }}
-{{- fail "backend.replicaCount above 1 needs a ReadWriteMany key ring: every replica must read the same keys" }}
+{{- if and (gt (int .Values.backend.replicaCount) 1) (not (and $p.enabled (has "ReadWriteMany" $p.accessModes))) }}
+{{- fail "backend.replicaCount above 1 needs backend.keyRing.persistence on and ReadWriteMany: every replica must read the same keys, or a cookie made by one pod cannot be read by the others" }}
 {{- end }}
 apiVersion: apps/v1
 kind: Deployment
@@ -12,7 +12,8 @@ metadata:
 spec:
   replicas: {{ .Values.backend.replicaCount }}
   {{- if and $p.enabled (not (has "ReadWriteMany" $p.accessModes)) }}
-  # A ReadWriteOnce key ring can be mounted by one pod at a time, so the old pod goes first.
+  # A ReadWriteOnce key ring can be attached to one node at a time, and the new pod may land
+  # on another node, so the old pod goes first.
   strategy:
     type: Recreate
   {{- end }}

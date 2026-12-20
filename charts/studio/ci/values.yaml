@@ -1,5 +1,6 @@
 # CI: the Secret ci/github.yaml makes, and the store the backend would talk to. Nothing
-# answers at storeUrl in CI; the backend starts without it and /healthz says so.
+# answers at storeUrl in CI; the backend starts without it. /healthz checks nothing, so it
+# answers healthy either way: only /store/* would show store missing.
 publicUrl: https://studio.example.org
 storeUrl: http://store.default.svc
 github:

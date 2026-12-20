@@ -12,6 +12,10 @@ Who may sign in is store's decision (its github.teams), not Studio's.
 
 backend.keyRing.persistence is off, so every restart of the backend signs everyone out.
 {{- end }}
+{{- if not (or .Values.frontend.mapbox.token .Values.frontend.mapbox.existingSecret) }}
+
+frontend.mapbox has no token and no Secret, so the map is blank.
+{{- end }}
 {{- if not .Values.agentUrl }}
 
 agentUrl is empty, so the Agent's chat has nothing to answer it.
