@@ -1,0 +1,116 @@
+# Generic defaults only (controlplane L-0006, L-0009): no hostnames, secrets or
+# environment values. Whoever runs Lineage supplies those.
+#
+# Two Deployments. The backend is the only way in: the Service the Ingress points at is the
+# backend's, and it passes pages to the frontend and /store/* to store with the signed-in
+# person's GitHub token. The frontend is never exposed on its own.
+
+# One tag for both images, because Studio's CI publishes both from the same commit with the
+# same tags. Defaults to the chart's appVersion; pin a `sha-<commit>` in real use.
+image:
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Studio's address as a browser sees it, origin only: https://studio.example.org. Required.
+# GitHub's callback is this plus /auth/callback, and the backend refuses a changing request
+# whose Origin is anything else.
+publicUrl: ""
+
+# Where store answers from inside the cluster, e.g. http://store.store.svc. Required.
+# Store alone decides who may sign in, by its own GitHub teams.
+storeUrl: ""
+
+# Where the Agent answers. Empty: no Agent, and /agent/* is 404. The Agent spends on a paid
+# model and has no sign-in of its own; it is not part of this chart.
+agentUrl: ""
+
+# The GitHub OAuth App, one per place Studio runs. Required: a Secret you create.
+github:
+  existingSecret: ""
+  clientIdKey: GITHUB_CLIENT_ID
+  clientSecretKey: GITHUB_CLIENT_SECRET
+  # How long Sign out waits for GitHub to revoke the token. Empty: the backend's default (3).
+  revokeTimeoutSeconds: ""
+
+backend:
+  image:
+    repository: ghcr.io/line-age/studio-backend
+  # The Data Protection key ring that encrypts every session cookie. It must outlive a
+  # restart or everyone is signed out, and every replica must read the same one.
+  keyRing:
+    persistence:
+      enabled: true
+      # Use an existing claim instead of making one. accessModes must then say what that
+      # claim's modes are: the chart reads them to choose the update strategy and to allow
+      # more than one replica, and cannot see the claim itself.
+      existingClaim: ""
+      storageClass: ""
+      accessModes: [ReadWriteOnce]
+      size: 64Mi
+  # More than one replica needs the key ring kept (persistence on) and ReadWriteMany.
+  replicaCount: 1
+  resources: {}
+  #  requests: {cpu: 50m, memory: 128Mi}
+  #  limits: {memory: 256Mi}
+  podSecurityContext:
+    runAsNonRoot: true
+    # APP_UID in the .NET chiseled image.
+    runAsUser: 1654
+    runAsGroup: 1654
+    fsGroup: 1654
+    seccompProfile: {type: RuntimeDefault}
+
+frontend:
+  image:
+    repository: ghcr.io/line-age/studio-frontend
+  # Read when the container starts and served as /config.json.
+  # The Mapbox token is a public (pk.) token. Give it inline, or from a Secret.
+  mapbox:
+    token: ""
+    existingSecret: ""
+    tokenKey: MAPBOX_TOKEN
+  # The network Studio shows, by store's name for it. Empty: Studio's default.
+  storeNetwork: ""
+  replicaCount: 1
+  resources: {}
+  #  requests: {cpu: 10m, memory: 16Mi}
+  #  limits: {memory: 64Mi}
+  podSecurityContext:
+    runAsNonRoot: true
+    # The nginx user in nginxinc/nginx-unprivileged.
+    runAsUser: 101
+    runAsGroup: 101
+    fsGroup: 101
+    seccompProfile: {type: RuntimeDefault}
+
+service:
+  type: ClusterIP
+  port: 80
+
+# Points at the backend.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  #  - host: studio.example.org
+  #    paths: [{path: /, pathType: Prefix}]
+  tls: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -1,0 +1,15 @@
+apiVersion: v2
+name: studio
+description: Lineage Studio - the review app's frontend, and the backend that signs people in with GitHub and stands in front of it
+type: application
+version: 0.1.0
+# The image tag used when values don't name one, for both images. Studio publishes `main`
+# and `sha-<commit>` from main.
+appVersion: "main"
+home: https://github.com/line-age/studio
+sources:
+  - https://github.com/line-age/studio
+  - https://github.com/line-age/deploy
+maintainers:
+  - name: line-age/team-deploy
+    url: https://github.com/orgs/line-age/teams/team-deploy

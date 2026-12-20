@@ -15,7 +15,7 @@ jobs:
             helm lint "$chart" -f "$chart/ci/values.yaml"
             helm template t "$chart" -f "$chart/ci/values.yaml" -f "$chart/ci/everything-on.yaml" > "/tmp/$(basename "$chart").yaml"
           done
-          docker run --rm -v /tmp:/d:ro ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary /d/store.yaml
+          docker run --rm -v /tmp:/d:ro ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary /d/store.yaml /d/studio.yaml
 
   # Installs the store chart in kind from the published images, with a throwaway PostGIS.
   install-store:
@@ -37,10 +37,73 @@ jobs:
       - if: failure()
         run: kubectl get pods,jobs -A; kubectl logs -l app.kubernetes.io/instance=store --all-containers --tail=100 || true
 
+  # Installs the studio chart in kind from the published images, with no store behind it: the
+  # pages, the sign-in redirect and the key ring, not the data.
+  install-studio:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+      - run: kubectl apply -f charts/studio/ci/github.yaml
+      - run: helm install studio charts/studio --wait --timeout 10m -f charts/studio/ci/values.yaml -f charts/studio/ci/everything-on.yaml
+      # The backend makes its key on first use (a sign-in), and logs nothing about it, so the
+      # files on the volume are the evidence: a key must exist, and a restarted pod must use it
+      # and make no other. A throwaway pod lists them; on kind's one node it shares the claim.
+      - name: The key ring survives a restart
+        run: |
+          keys() {
+            kubectl apply -f - >/dev/null <<'YAML'
+          apiVersion: v1
+          kind: Pod
+          metadata: {name: studio-keys}
+          spec:
+            restartPolicy: Never
+            securityContext: {runAsUser: 1654, runAsGroup: 1654, runAsNonRoot: true}
+            containers:
+              - {name: ls, image: busybox:1.37, command: [ls, /keys], volumeMounts: [{name: keys, mountPath: /keys, readOnly: true}]}
+            volumes:
+              - {name: keys, persistentVolumeClaim: {claimName: studio-backend-keys}}
+          YAML
+            kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/studio-keys --timeout=120s >/dev/null
+            kubectl logs studio-keys
+            kubectl delete pod studio-keys >/dev/null
+          }
+          signin() {
+            kubectl port-forward svc/studio-backend 18080:80 >/dev/null & pf=$!
+            for _ in $(seq 30); do curl -fsS localhost:18080/healthz >/dev/null && break; sleep 1; done
+            test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:18080/auth/login?next=/')" = 302
+            kill "$pf"
+          }
+          signin
+          before=$(keys)
+          echo "before: $before"
+          echo "$before" | grep -q '^key-.*\.xml$'
+          kubectl rollout restart deploy/studio-backend
+          kubectl rollout status deploy/studio-backend --timeout=300s
+          signin
+          after=$(keys)
+          echo "after: $after"
+          test "$before" = "$after"
+      - name: The backend serves the pages and sends sign-in to GitHub
+        run: |
+          kubectl port-forward svc/studio-backend 18080:80 &
+          for _ in $(seq 30); do curl -fsS localhost:18080/healthz && break; sleep 1; done
+          curl -fsS localhost:18080/healthz
+          curl -fsS localhost:18080/ | grep -q '<title>Lineage Studio'
+          curl -fsS localhost:18080/config.json | grep -q '"mapboxToken":"pk.ci"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:18080/auth/me)" = 401
+          curl -s -o /dev/null -w '%{redirect_url}' 'localhost:18080/auth/login?next=/' \
+            | grep -q 'redirect_uri=https%3A%2F%2Fstudio.example.org%2Fauth%2Fcallback'
+      - run: helm upgrade studio charts/studio --wait --timeout 10m --reuse-values
+      - if: failure()
+        run: kubectl get pods -A; kubectl logs -l app.kubernetes.io/instance=studio --all-containers --tail=100 || true
+
   # main: publish each chart whose version isn't published yet, to oci://ghcr.io/line-age/charts.
   publish:
     if: github.event_name == 'push'
-    needs: install-store
+    needs: [install-store, install-studio]
     runs-on: ubuntu-latest
     permissions:
       contents: read

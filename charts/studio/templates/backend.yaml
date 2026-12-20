@@ -1,0 +1,127 @@
+{{- $p := .Values.backend.keyRing.persistence }}
+{{- if and (gt (int .Values.backend.replicaCount) 1) (not (and $p.enabled (has "ReadWriteMany" $p.accessModes))) }}
+{{- fail "backend.replicaCount above 1 needs backend.keyRing.persistence on and ReadWriteMany: every replica must read the same keys, or a cookie made by one pod cannot be read by the others" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "studio.backendName" . }}
+  labels:
+    {{- include "studio.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  {{- if and $p.enabled (not (has "ReadWriteMany" $p.accessModes)) }}
+  # A ReadWriteOnce key ring can be attached to one node at a time, and the new pod may land
+  # on another node, so the old pod goes first.
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "studio.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      {{- include "studio.podMetadata" (dict "root" . "component" "backend") | nindent 6 }}
+    spec:
+      {{- include "studio.podCommon" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.backend.podSecurityContext | nindent 8 }}
+      containers:
+        - name: backend
+          image: "{{ .Values.backend.image.repository }}:{{ include "studio.tag" . }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: Studio__PublicUrl
+              value: {{ required "publicUrl is required: Studio's address as a browser sees it, origin only" .Values.publicUrl | quote }}
+            - name: Upstreams__Store
+              value: {{ required "storeUrl is required: where store answers from inside the cluster" .Values.storeUrl | quote }}
+            - name: Upstreams__Frontend
+              value: "http://{{ include "studio.frontendName" . }}:{{ .Values.service.port }}"
+            {{- with .Values.agentUrl }}
+            - name: Upstreams__Agent
+              value: {{ . | quote }}
+            {{- end }}
+            - name: GitHub__ClientId
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "github.existingSecret is required: a Secret holding the GitHub OAuth App's client id and secret" .Values.github.existingSecret }}
+                  key: {{ .Values.github.clientIdKey }}
+            - name: GitHub__ClientSecret
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.github.existingSecret }}
+                  key: {{ .Values.github.clientSecretKey }}
+            {{- with .Values.github.revokeTimeoutSeconds }}
+            - name: GitHub__RevokeTimeoutSeconds
+              value: {{ . | quote }}
+            {{- end }}
+            - name: DataProtection__Path
+              value: /keys
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}
+          volumeMounts:
+            - {name: keys, mountPath: /keys}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: keys
+          {{- if $p.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "studio.keyRingClaim" . }}
+          {{- else }}
+          # Signs everyone out on every restart.
+          emptyDir: {}
+          {{- end }}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "studio.backendName" . }}
+  labels:
+    {{- include "studio.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+  selector:
+    {{- include "studio.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+{{- if and $p.enabled (not $p.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "studio.keyRingClaim" . }}
+  labels:
+    {{- include "studio.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+  annotations:
+    # The keys sign every session; losing them on an uninstall signs everyone out.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    {{- toYaml $p.accessModes | nindent 4 }}
+  {{- with $p.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $p.size }}
+{{- end }}

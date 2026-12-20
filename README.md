@@ -11,10 +11,11 @@ what it puts out, and what it depends on are described in the controlplane's
 | Chart | Runs |
 | --- | --- |
 | [`store`](charts/store) | the store API, its migrations, and optionally the QGIS project and county lines |
+| [`studio`](charts/studio) | Studio's frontend, and the backend that signs people in with GitHub and stands in front of it |
 
 Charts are published to `oci://ghcr.io/line-age/charts/<chart>` from `main` when their
-version changes. CI lints each chart, validates what it renders, and installs `store` in a
-kind cluster from the published images.
+version changes. CI lints each chart, validates what it renders, and installs each in a kind
+cluster from the published images.
 
 Charts here are generic and fixtures are synthetic or public. No hostnames, cluster names,
 secrets, environment values or the research partner's data; see controlplane decisions
