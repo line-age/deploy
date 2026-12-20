@@ -1,0 +1,9 @@
+# CI only: a stand-in for the GitHub OAuth App's Secret. Not real values.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: studio-github
+stringData:
+  GITHUB_CLIENT_ID: ci-client-id
+  GITHUB_CLIENT_SECRET: ci-client-secret
+  MAPBOX_TOKEN: pk.ci

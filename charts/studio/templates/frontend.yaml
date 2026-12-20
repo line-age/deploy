@@ -1,0 +1,77 @@
+{{- $mapbox := .Values.frontend.mapbox }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "studio.frontendName" . }}
+  labels:
+    {{- include "studio.labels" . | nindent 4 }}
+    app.kubernetes.io/component: frontend
+spec:
+  replicas: {{ .Values.frontend.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "studio.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: frontend
+  template:
+    metadata:
+      {{- include "studio.podMetadata" (dict "root" . "component" "frontend") | nindent 6 }}
+    spec:
+      {{- include "studio.podCommon" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.frontend.podSecurityContext | nindent 8 }}
+      containers:
+        - name: frontend
+          image: "{{ .Values.frontend.image.repository }}:{{ include "studio.tag" . }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            # Served as /config.json, read by the page when it loads.
+            - name: STUDIO_MAPBOX_TOKEN
+              {{- if $mapbox.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $mapbox.existingSecret }}
+                  key: {{ $mapbox.tokenKey }}
+              {{- else }}
+              value: {{ $mapbox.token | quote }}
+              {{- end }}
+            - name: STUDIO_STORE_NETWORK
+              value: {{ .Values.frontend.storeNetwork | quote }}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /config.json, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /config.json, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.frontend.resources | nindent 12 }}
+          volumeMounts:
+            # nginx writes its pid and temp files to /tmp, and the image's entrypoint writes the
+            # server block it renders from the template to conf.d, when the container starts.
+            - {name: tmp, mountPath: /tmp}
+            - {name: conf, mountPath: /etc/nginx/conf.d}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        - {name: conf, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "studio.frontendName" . }}
+  labels:
+    {{- include "studio.labels" . | nindent 4 }}
+    app.kubernetes.io/component: frontend
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+  selector:
+    {{- include "studio.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: frontend

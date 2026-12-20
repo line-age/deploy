@@ -1,0 +1,6 @@
+# CI: the Secret ci/github.yaml makes, and the store the backend would talk to. Nothing
+# answers at storeUrl in CI; the backend starts without it and /healthz says so.
+publicUrl: https://studio.example.org
+storeUrl: http://store.default.svc
+github:
+  existingSecret: studio-github

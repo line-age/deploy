@@ -1,0 +1,18 @@
+Lineage Studio is installed as {{ include "studio.fullname" . }}, at {{ .Values.publicUrl }}.
+
+The GitHub OAuth App's callback must be exactly:
+  {{ .Values.publicUrl }}/auth/callback
+
+Check it:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "studio.backendName" . }} 8080:{{ .Values.service.port }}
+  curl http://localhost:8080/healthz
+
+Who may sign in is store's decision (its github.teams), not Studio's.
+{{- if not .Values.backend.keyRing.persistence.enabled }}
+
+backend.keyRing.persistence is off, so every restart of the backend signs everyone out.
+{{- end }}
+{{- if not .Values.agentUrl }}
+
+agentUrl is empty, so the Agent's chat has nothing to answer it.
+{{- end }}

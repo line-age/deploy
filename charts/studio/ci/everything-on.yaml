@@ -1,0 +1,14 @@
+agentUrl: http://agent.default.svc:8000
+github:
+  revokeTimeoutSeconds: "5"
+frontend:
+  mapbox:
+    existingSecret: studio-github
+    tokenKey: MAPBOX_TOKEN
+  storeNetwork: gas
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: studio.example.org
+      paths: [{path: /, pathType: Prefix}]
