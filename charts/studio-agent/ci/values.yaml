@@ -1,0 +1,4 @@
+# CI: the Secret ci/secret.yaml makes, and a store address the Agent accepts. Nothing answers
+# there in CI; the server starts without it, and /ok checks nothing behind it.
+storeUrl: http://store
+existingSecret: studio-agent

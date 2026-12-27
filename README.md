@@ -12,6 +12,7 @@ what it puts out, and what it depends on are described in the controlplane's
 | --- | --- |
 | [`store`](charts/store) | the store API, its migrations, and optionally the QGIS project and county lines |
 | [`studio`](charts/studio) | Studio's frontend, and the backend that signs people in with GitHub and stands in front of it |
+| [`studio-agent`](charts/studio-agent) | the Agent that answers Studio's chat, reached only through Studio's backend |
 
 Charts are published to `oci://ghcr.io/line-age/charts/<chart>` from `main` when their
 version changes. CI lints each chart, validates what it renders, and installs each in a kind

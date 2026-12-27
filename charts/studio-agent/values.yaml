@@ -1,0 +1,101 @@
+# Generic defaults only (controlplane L-0006, L-0009): no hostnames, secrets or
+# environment values. Whoever runs Lineage supplies those.
+#
+# One Deployment of one pod, and a Service inside the cluster. There is no Ingress in this
+# chart: the Agent has no sign-in of its own, so the only way to it is Studio's backend,
+# which checks who is signed in. Point the studio chart's agentUrl at this Service.
+#
+# It spends on a paid model with every question, and more with every search.
+
+image:
+  repository: ghcr.io/line-age/studio-agent
+  # Defaults to the chart's appVersion; pin a `deploy-<commit>`, the same one as Studio's.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Where store answers. Required. The Agent takes https, or http to a host name with no dot
+# (a Service in its own namespace): its token travels in a header.
+storeUrl: ""
+
+# A Secret you create, its keys named as the Agent reads them. Required.
+#   ANTHROPIC_API_KEY     the model. Required.
+#   STORE_TOKEN           read with every question; leave out for a store that takes none.
+#   STORE_CITE_TOKEN      a pipeline token of store's, for the one write: a finding a person
+#                         pressed Propose on. Left out: Propose is off.
+#   AGENT_OPENAI_API_KEY  the check whether a message is about the app. Left out: not asked.
+#   LANGSMITH_API_KEY     required with tracing.enabled.
+existingSecret: ""
+
+# Search. It reads the journals through corpus and nothing else; with corpusUrl empty no
+# search is offered.
+search:
+  enabled: true
+  corpusUrl: ""
+
+# Traces to LangSmith. A trace holds what the Agent read from store, so it is off unless
+# switched on here, and the LangSmith workspace must be private. Traces are addressed to an
+# agent in an environment, never to a project.
+tracing:
+  enabled: false
+  agentId: ""
+  environment: ""
+  # Empty: LangSmith's own default.
+  endpoint: ""
+
+# More settings by name, as the Agent's .env.example lists them (AGENT_MODEL, ...). A
+# tracing variable or LANGSMITH_PROJECT here fails the render: tracing has one switch.
+extraEnv: []
+#  - {name: AGENT_MODEL, value: "anthropic:claude-sonnet-5-5"}
+
+# The chats' state and the flags file. It holds what people asked and what was read from
+# store: guard it as store's database is. Off, every restart forgets every chat.
+persistence:
+  enabled: true
+  existingClaim: ""
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 1Gi
+
+# Who may call the Agent: a list of NetworkPolicy peers. Empty admits nobody. It needs a
+# cluster network that enforces NetworkPolicy; where none does, the Service is open to every
+# pod in the cluster.
+networkPolicy:
+  enabled: true
+  from: []
+  #  - podSelector:
+  #      matchLabels:
+  #        app.kubernetes.io/name: studio
+  #        app.kubernetes.io/component: backend
+
+service:
+  port: 80
+
+resources: {}
+#  requests: {cpu: 50m, memory: 256Mi}
+#  limits: {memory: 1Gi}
+
+podSecurityContext:
+  runAsNonRoot: true
+  # The `agent` user in the image.
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: {type: RuntimeDefault}
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

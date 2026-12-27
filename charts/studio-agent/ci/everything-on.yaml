@@ -1,0 +1,17 @@
+search:
+  corpusUrl: https://corpus.example.org
+tracing:
+  enabled: true
+  agentId: example-agent
+  environment: staging
+extraEnv:
+  - {name: AGENT_MODEL, value: "anthropic:claude-sonnet-5-5"}
+networkPolicy:
+  from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: studio
+          app.kubernetes.io/component: backend
+resources:
+  requests: {cpu: 50m, memory: 256Mi}
+  limits: {memory: 1Gi}

@@ -1,0 +1,30 @@
+The Studio Agent is installed as {{ include "studio-agent.fullname" . }}. It has no address outside the cluster.
+
+Point the studio chart at it:
+  agentUrl: http://{{ include "studio-agent.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}
+
+Check it:
+  kubectl -n {{ .Release.Namespace }} port-forward deploy/{{ include "studio-agent.fullname" . }} 8000:8000
+  curl http://localhost:8000/ok
+
+Every question spends on the model whose key is in Secret {{ .Values.existingSecret }}.
+{{- if and .Values.networkPolicy.enabled (not .Values.networkPolicy.from) }}
+
+networkPolicy.from is empty, so nothing can call the Agent. Name Studio's backend pods.
+{{- end }}
+{{- if not .Values.networkPolicy.enabled }}
+
+networkPolicy is off, so every pod in the cluster can ask the Agent and spend on the model.
+{{- end }}
+{{- if not .Values.persistence.enabled }}
+
+persistence is off, so every restart forgets every chat.
+{{- end }}
+{{- if not .Values.search.corpusUrl }}
+
+search.corpusUrl is empty, so no search is offered.
+{{- end }}
+{{- if .Values.tracing.enabled }}
+
+Tracing is on: what the Agent reads from store goes to LangSmith, agent {{ .Values.tracing.agentId }}, environment {{ .Values.tracing.environment }}.
+{{- end }}
