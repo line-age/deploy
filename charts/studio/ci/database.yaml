@@ -1,11 +1,22 @@
-# CI only: a throwaway PostgreSQL and the Secret the chart reads. Not for any real deployment
-# (L-0006).
+# CI only: a throwaway PostgreSQL and the two Secrets the chart can read, one of them shaped as
+# CloudNativePG writes it. Not for any real deployment (L-0006).
 apiVersion: v1
 kind: Secret
 metadata:
   name: studio-db
 stringData:
   DATABASE_CONNECTION_STRING: Host=studio-postgres;Port=5432;Database=studio;Username=studio;Password=studio
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: studio-db-app
+stringData:
+  host: studio-postgres
+  port: "5432"
+  dbname: studio
+  username: studio
+  password: studio
 ---
 apiVersion: v1
 kind: Service

@@ -42,11 +42,26 @@ spec:
             {{- with .Values.agentUrl }}
             - name: Upstreams__Agent
               value: {{ . | quote }}
+            {{- if and $.Values.database.cnpgSecret $.Values.database.existingSecret }}
+            {{- fail "set database.existingSecret or database.cnpgSecret, not both" }}
+            {{- end }}
+            {{- if $.Values.database.cnpgSecret }}
+            # CloudNativePG writes no connection string .NET can read, so it is put together
+            # here. Kubernetes fills in $(...) from the variables above it.
+            {{- range $var, $key := dict "DB_HOST" "host" "DB_NAME" "dbname" "DB_PASSWORD" "password" "DB_PORT" "port" "DB_USER" "username" }}
+            - name: {{ $var }}
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.database.cnpgSecret }}, key: {{ $key }}}
+            {{- end }}
+            - name: Database__ConnectionString
+              value: "Host=$(DB_HOST);Port=$(DB_PORT);Database=$(DB_NAME);Username=$(DB_USER);Password=$(DB_PASSWORD)"
+            {{- else }}
             - name: Database__ConnectionString
               valueFrom:
                 secretKeyRef:
-                  name: {{ required "database.existingSecret is required with agentUrl: a Secret holding the connection string of the database the Agent's chats are kept in" $.Values.database.existingSecret }}
+                  name: {{ required "database.existingSecret or database.cnpgSecret is required with agentUrl: the database the Agent's chats are kept in" $.Values.database.existingSecret }}
                   key: {{ $.Values.database.connectionStringKey }}
+            {{- end }}
             {{- end }}
             - name: GitHub__ClientId
               valueFrom:

@@ -26,13 +26,15 @@ storeUrl: ""
 agentUrl: ""
 
 # The PostgreSQL database (16 or later) the backend keeps each person's Agent chats in, its
-# own and not store's. Required with agentUrl: a Secret you create. The backend makes its
-# tables when it starts. It holds what people typed and answers read from store, so back it
-# up and guard it as store's database is.
+# own and not store's. Required with agentUrl, as one of two Secrets: one you create, or
+# CloudNativePG's. The backend makes its tables when it starts. It holds what people typed and
+# answers read from store, so back it up and guard it as store's database is.
 database:
   existingSecret: ""
   # Host=<host>;Port=5432;Database=<name>;Username=<user>;Password=<password>
   connectionStringKey: DATABASE_CONNECTION_STRING
+  # Instead of existingSecret: the <cluster>-app Secret CloudNativePG writes.
+  cnpgSecret: ""
 
 # The GitHub OAuth App, one per place Studio runs. Required: a Secret you create.
 github:
