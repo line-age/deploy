@@ -1,0 +1,123 @@
+{{- $t := .Values.tracing }}
+{{- $own := list "STORE_URL" "CITE_CORPUS_URL" "AGENT_TRACING" "ANTHROPIC_API_KEY" "STORE_TOKEN" "STORE_CITE_TOKEN" "AGENT_OPENAI_API_KEY" }}
+{{- range .Values.extraEnv }}
+{{- if or (has .name $own) (hasPrefix "LANGSMITH_" .name) (hasPrefix "LANGCHAIN_" .name) (contains "TRACING" .name) }}
+{{- fail (printf "extraEnv: %s is not set here: the chart sets it from its own values (storeUrl, search, tracing, existingSecret)" .name) }}
+{{- end }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "studio-agent.fullname" . }}
+  labels:
+    {{- include "studio-agent.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "studio-agent.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "studio-agent.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "studio-agent.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: agent
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: STORE_URL
+              value: {{ required "storeUrl is required: where store answers" .Values.storeUrl | quote }}
+            - name: CITE_CORPUS_URL
+              value: {{ .Values.search.corpusUrl | quote }}
+            - name: AGENT_TRACING
+              value: {{ $t.enabled | quote }}
+            {{- if $t.enabled }}
+            - name: LANGSMITH_AGENT_ID
+              value: {{ required "tracing.agentId is required with tracing.enabled: the agent in LangSmith the traces are addressed to" $t.agentId | quote }}
+            - name: LANGSMITH_AGENT_ENVIRONMENT
+              value: {{ required "tracing.environment is required with tracing.enabled: the environment the traces are filed under" $t.environment | quote }}
+            {{- with $t.endpoint }}
+            - name: LANGSMITH_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+            - name: LANGSMITH_API_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ include "studio-agent.secret" . }}, key: LANGSMITH_API_KEY}
+            {{- end }}
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ include "studio-agent.secret" . }}, key: ANTHROPIC_API_KEY}
+            {{- range list "STORE_TOKEN" "STORE_CITE_TOKEN" "AGENT_OPENAI_API_KEY" }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef: {name: {{ include "studio-agent.secret" $ }}, key: {{ . }}, optional: true}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8000
+          startupProbe:
+            httpGet: {path: /ok, port: http}
+            periodSeconds: 3
+            failureThreshold: 40
+          # One process answers and serves /ok: a slow answer must not get the only pod
+          # restarted, which cuts off every answer in flight.
+          readinessProbe:
+            httpGet: {path: /ok, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /ok, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: state, mountPath: /app/.langgraph_api}
+            - {name: search, mountPath: /app/.data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: state
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "studio-agent.claim" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - {name: search, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

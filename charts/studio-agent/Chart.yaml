@@ -1,0 +1,15 @@
+apiVersion: v2
+name: studio-agent
+description: Lineage Studio's Agent - the service that answers Studio's chat, reached only through Studio's backend
+type: application
+version: 0.1.0
+# The image tag used when values don't name one. Studio publishes `main`, `sha-<commit>` and,
+# once the frontend's and backend's images of that commit exist too, `deploy-<commit>`.
+appVersion: "main"
+home: https://github.com/line-age/studio
+sources:
+  - https://github.com/line-age/studio
+  - https://github.com/line-age/deploy
+maintainers:
+  - name: line-age/team-deploy
+    url: https://github.com/orgs/line-age/teams/team-deploy
