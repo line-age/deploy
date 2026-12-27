@@ -96,7 +96,8 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:18080/auth/me)" = 401
           curl -s -o /dev/null -w '%{redirect_url}' 'localhost:18080/auth/login?next=/' \
             | grep -q 'redirect_uri=https%3A%2F%2Fstudio.example.org%2Fauth%2Fcallback'
-      - run: helm upgrade studio charts/studio --wait --timeout 10m --reuse-values
+      # The upgrade also moves to the other Secret; the backend starts only if it can reach the database.
+      - run: helm upgrade studio charts/studio --wait --timeout 10m --reuse-values --set database.existingSecret= --set database.cnpgSecret=studio-db-app
       - if: failure()
         run: kubectl get pods -A; kubectl logs -l app.kubernetes.io/instance=studio --all-containers --tail=100 || true
 

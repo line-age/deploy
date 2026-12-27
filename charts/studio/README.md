@@ -14,13 +14,16 @@ on a paid model and has no sign-in of its own; point `agentUrl` at one only if y
 ## The chats database
 
 With `agentUrl` set, the backend keeps each person's chats in a PostgreSQL database of its
-own (16 or later), so `database.existingSecret` is required then, and not used otherwise. The
-backend makes and updates its tables when it starts:
+own (16 or later), so one of `database.existingSecret` and `database.cnpgSecret` is required
+then, and neither is used otherwise. The backend makes and updates its tables when it starts:
 
 ```sh
 kubectl create secret generic studio-db \
   --from-literal=DATABASE_CONNECTION_STRING='Host=<host>;Port=5432;Database=<name>;Username=<user>;Password=<password>'
 ```
+
+For a CloudNativePG cluster, make no Secret: set `database.cnpgSecret` to the `<cluster>-app` one
+it writes.
 
 It holds what people typed and answers read from store: back it up and guard it as store's
 database is.
@@ -69,7 +72,8 @@ out at once.
 | `publicUrl` | (required) | Studio's address as a browser sees it, origin only, `https` |
 | `storeUrl` | (required) | store from inside the cluster |
 | `agentUrl` | `""` | the Agent; empty means `/agent/*` is 404 |
-| `database.existingSecret`, `.connectionStringKey` | `""`, `DATABASE_CONNECTION_STRING` | Secret with the chats database's connection string; required with `agentUrl` |
+| `database.existingSecret`, `.connectionStringKey` | `""`, `DATABASE_CONNECTION_STRING` | Secret with the chats database's connection string; this or the next is required with `agentUrl` |
+| `database.cnpgSecret` | `""` | the `<cluster>-app` Secret CloudNativePG writes, instead |
 | `github.existingSecret` | (required) | Secret with the OAuth App's id and secret |
 | `github.clientIdKey`, `.clientSecretKey` | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | its keys |
 | `github.revokeTimeoutSeconds` | `""` | how long Sign out waits for GitHub; the backend's default is 3 |
