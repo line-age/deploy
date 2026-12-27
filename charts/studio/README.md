@@ -11,6 +11,22 @@ passes `/store/*` to store with that person's token. Store decides who may sign 
 It doesn't include store or the Agent. Store is the [store chart](../store). The Agent spends
 on a paid model and has no sign-in of its own; point `agentUrl` at one only if you run it.
 
+## The chats database
+
+With `agentUrl` set, the backend keeps each person's chats in a PostgreSQL database of its
+own (16 or later), so `database.existingSecret` is required then, and not used otherwise. The
+backend makes and updates its tables when it starts:
+
+```sh
+kubectl create secret generic studio-db \
+  --from-literal=DATABASE_CONNECTION_STRING='Host=<host>;Port=5432;Database=<name>;Username=<user>;Password=<password>'
+```
+
+It holds what people typed and answers read from store: back it up and guard it as store's
+database is.
+
+Upgrading from 0.1 with `agentUrl` set: make the Secret first, or the upgrade is refused.
+
 ## Install
 
 A GitHub OAuth App, one per place Studio runs, owned by the organisation: Homepage URL
@@ -53,6 +69,7 @@ out at once.
 | `publicUrl` | (required) | Studio's address as a browser sees it, origin only, `https` |
 | `storeUrl` | (required) | store from inside the cluster |
 | `agentUrl` | `""` | the Agent; empty means `/agent/*` is 404 |
+| `database.existingSecret`, `.connectionStringKey` | `""`, `DATABASE_CONNECTION_STRING` | Secret with the chats database's connection string; required with `agentUrl` |
 | `github.existingSecret` | (required) | Secret with the OAuth App's id and secret |
 | `github.clientIdKey`, `.clientSecretKey` | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | its keys |
 | `github.revokeTimeoutSeconds` | `""` | how long Sign out waits for GitHub; the backend's default is 3 |
@@ -70,5 +87,5 @@ both with a read-only root filesystem and no capabilities.
 
 ## Testing it
 
-`ci/github.yaml` is a stand-in Secret with made-up values; CI installs the chart against it
-with `ci/values.yaml` and `ci/everything-on.yaml`, with no store behind it. Not for real use.
+`ci/github.yaml` is a stand-in Secret with made-up values and `ci/database.yaml` a throwaway
+PostgreSQL; CI installs the chart against them with `ci/values.yaml` and `ci/everything-on.yaml`, with no store behind it. Not for real use.
