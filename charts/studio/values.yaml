@@ -25,10 +25,10 @@ storeUrl: ""
 # model and has no sign-in of its own; it is not part of this chart.
 agentUrl: ""
 
-# The PostgreSQL database (16 or later) the backend keeps each person's Agent chats in, its
-# own and not store's. Required with agentUrl: a Secret you create. The backend makes its
-# tables when it starts. It holds what people typed and answers read from store, so back it
-# up and guard it as store's database is.
+# The PostgreSQL database (16 or later) the backend keeps the list of each person's Agent
+# chats in, its own and not store's. Required with agentUrl: a Secret you create. The backend makes its
+# tables when it starts. It holds whose each chat is and its title; what was said is in the
+# Agent's threads. Back it up and guard it as store's database is.
 database:
   existingSecret: ""
   # Host=<host>;Port=5432;Database=<name>;Username=<user>;Password=<password>

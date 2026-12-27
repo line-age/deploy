@@ -13,8 +13,8 @@ on a paid model and has no sign-in of its own; point `agentUrl` at one only if y
 
 ## The chats database
 
-With `agentUrl` set, the backend keeps each person's chats in a PostgreSQL database of its
-own (16 or later), so `database.existingSecret` is required then, and not used otherwise. The
+With `agentUrl` set, the backend keeps the list of each person's chats in a PostgreSQL
+database of its own (16 or later), so `database.existingSecret` is required then, and not used otherwise. The
 backend makes and updates its tables when it starts:
 
 ```sh
@@ -22,7 +22,8 @@ kubectl create secret generic studio-db \
   --from-literal=DATABASE_CONNECTION_STRING='Host=<host>;Port=5432;Database=<name>;Username=<user>;Password=<password>'
 ```
 
-It holds what people typed and answers read from store: back it up and guard it as store's
+It holds whose each chat is, its title (the start of its first question) and its times. What
+was said is kept by the Agent, in its threads: back up both, and guard them as store's
 database is.
 
 Upgrading from 0.1 with `agentUrl` set: make the Secret first, or the upgrade is refused.

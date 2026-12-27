@@ -45,7 +45,7 @@ spec:
             - name: Database__ConnectionString
               valueFrom:
                 secretKeyRef:
-                  name: {{ required "database.existingSecret is required with agentUrl: a Secret holding the connection string of the database the Agent's chats are kept in" $.Values.database.existingSecret }}
+                  name: {{ required "database.existingSecret is required with agentUrl: a Secret holding the connection string of the database the list of Agent chats is kept in" $.Values.database.existingSecret }}
                   key: {{ $.Values.database.connectionStringKey }}
             {{- end }}
             - name: GitHub__ClientId
