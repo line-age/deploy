@@ -2,7 +2,7 @@ apiVersion: v2
 name: studio
 description: Lineage Studio - the review app's frontend, and the backend that signs people in with GitHub and stands in front of it
 type: application
-version: 0.1.0
+version: 0.2.0
 # The image tag used when values don't name one, for both images. Studio publishes `main`
 # and `sha-<commit>` from main.
 appVersion: "main"

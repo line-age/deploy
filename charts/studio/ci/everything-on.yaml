@@ -1,4 +1,6 @@
 agentUrl: http://agent.default.svc:8000
+database:
+  existingSecret: studio-db
 github:
   revokeTimeoutSeconds: "5"
 frontend:

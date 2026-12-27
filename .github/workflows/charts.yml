@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
       - uses: helm/kind-action@v1
-      - run: kubectl apply -f charts/studio/ci/github.yaml
+      - run: kubectl apply -f charts/studio/ci/github.yaml -f charts/studio/ci/database.yaml && kubectl rollout status deploy/studio-postgres --timeout=300s
       - run: helm install studio charts/studio --wait --timeout 10m -f charts/studio/ci/values.yaml -f charts/studio/ci/everything-on.yaml
       # The backend makes its key on first use (a sign-in), and logs nothing about it, so the
       # files on the volume are the evidence: a key must exist, and a restarted pod must use it

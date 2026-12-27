@@ -1,0 +1,38 @@
+# CI only: a throwaway PostgreSQL and the Secret the chart reads. Not for any real deployment
+# (L-0006).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: studio-db
+stringData:
+  DATABASE_CONNECTION_STRING: Host=studio-postgres;Port=5432;Database=studio;Username=studio;Password=studio
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: studio-postgres
+spec:
+  selector: {app: studio-postgres}
+  ports: [{port: 5432}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: studio-postgres
+spec:
+  selector: {matchLabels: {app: studio-postgres}}
+  template:
+    metadata:
+      labels: {app: studio-postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:19-alpine
+          env:
+            - {name: POSTGRES_USER, value: studio}
+            - {name: POSTGRES_PASSWORD, value: studio}
+            - {name: POSTGRES_DB, value: studio}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            exec: {command: [pg_isready, -U, studio]}
+            periodSeconds: 2
