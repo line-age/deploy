@@ -32,7 +32,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{- define "studio-agent.claim" -}}
-{{- .Values.persistence.existingClaim | default (printf "%s-state" (include "studio-agent.fullname" .)) }}
+{{- printf "%s-state" (include "studio-agent.fullname" .) }}
 {{- end }}
 
 {{- define "studio-agent.secret" -}}

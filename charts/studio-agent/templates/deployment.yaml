@@ -1,7 +1,8 @@
 {{- $t := .Values.tracing }}
+{{- $own := list "STORE_URL" "CITE_CORPUS_URL" "AGENT_TRACING" "ANTHROPIC_API_KEY" "STORE_TOKEN" "STORE_CITE_TOKEN" "AGENT_OPENAI_API_KEY" }}
 {{- range .Values.extraEnv }}
-{{- if or (contains "TRACING" .name) (eq .name "LANGSMITH_PROJECT") }}
-{{- fail (printf "extraEnv: %s is not set here. Tracing has one switch, tracing.enabled, and traces go to an agent (tracing.agentId), never to a project" .name) }}
+{{- if or (has .name $own) (hasPrefix "LANGSMITH_" .name) (hasPrefix "LANGCHAIN_" .name) (contains "TRACING" .name) }}
+{{- fail (printf "extraEnv: %s is not set here: the chart sets it from its own values (storeUrl, search, tracing, existingSecret)" .name) }}
 {{- end }}
 {{- end }}
 apiVersion: apps/v1
@@ -43,9 +44,7 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
             - name: STORE_URL
-              value: {{ required "storeUrl is required: where store answers, https or a host name with no dot" .Values.storeUrl | quote }}
-            - name: SEARCH
-              value: {{ .Values.search.enabled | ternary "on" "off" | quote }}
+              value: {{ required "storeUrl is required: where store answers" .Values.storeUrl | quote }}
             - name: CITE_CORPUS_URL
               value: {{ .Values.search.corpusUrl | quote }}
             - name: AGENT_TRACING
@@ -81,12 +80,17 @@ spec:
             httpGet: {path: /ok, port: http}
             periodSeconds: 3
             failureThreshold: 40
+          # One process answers and serves /ok: a slow answer must not get the only pod
+          # restarted, which cuts off every answer in flight.
           readinessProbe:
             httpGet: {path: /ok, port: http}
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
             httpGet: {path: /ok, port: http}
             periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           resources:

@@ -15,6 +15,13 @@ jobs:
             helm lint "$chart" -f "$chart/ci/values.yaml"
             helm template t "$chart" -f "$chart/ci/values.yaml" -f "$chart/ci/everything-on.yaml" > "/tmp/$(basename "$chart").yaml"
           done
+          # The Agent's tracing is off unless switched on, and its settings cannot be set twice.
+          helm template t charts/studio-agent -f charts/studio-agent/ci/values.yaml | grep -A1 'name: AGENT_TRACING' | grep -q '"false"'
+          for name in LANGSMITH_PROJECT LANGCHAIN_TRACING_V2 LANGSMITH_ENDPOINT STORE_URL; do
+            if helm template t charts/studio-agent -f charts/studio-agent/ci/values.yaml --set "extraEnv[0].name=$name" --set "extraEnv[0].value=x" >/dev/null 2>&1; then
+              echo "::error::extraEnv took $name"; exit 1
+            fi
+          done
           docker run --rm -v /tmp:/d:ro ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary /d/store.yaml /d/studio.yaml /d/studio-agent.yaml
 
   # Installs the store chart in kind from the published images, with a throwaway PostGIS.
@@ -119,11 +126,9 @@ jobs:
             for _ in $(seq 30); do curl -fsS localhost:18000/ok >/dev/null && break; sleep 1; done
           }
           forward
-          curl -fsS localhost:18000/ok
           thread=$(curl -fsS -X POST localhost:18000/threads -H 'content-type: application/json' -d '{}' | sed -n 's/.*"thread_id":"\([^"]*\)".*/\1/p')
           test -n "$thread"
           kill "$pf"
-          sleep 5
           kubectl delete pod -l app.kubernetes.io/instance=studio-agent --wait
           kubectl rollout status deploy/studio-agent --timeout=300s
           forward
@@ -131,13 +136,13 @@ jobs:
           kill "$pf"
       - name: Only the pods named may call it
         run: |
-          call() { kubectl run "$1" --rm -i --restart=Never --quiet --image=busybox:1.37 $2 -- wget -q -T 5 -O - http://studio-agent/ok; }
+          call() { kubectl run "$1" --rm -i --restart=Never --quiet --image=busybox:1.37 $2 -- sh -c 'for _ in 1 2 3 4 5; do wget -q -T 5 -O - http://studio-agent/ok && exit 0; sleep 2; done; exit 1'; }
           call as-backend --labels=app.kubernetes.io/name=studio,app.kubernetes.io/component=backend | grep -q '"ok":true'
-          ! call as-another ""
-      - name: Tracing is on only by the switch, and nothing but the state folder can be written
+          if call as-another ""; then echo "::error::a pod that is not named reached the Agent"; exit 1; fi
+      - name: Tracing is on with the switch, and nothing but the state folder can be written
         run: |
           kubectl exec deploy/studio-agent -- sh -c 'tr "\0" "\n" < /proc/1/environ' | grep -qx 'LANGSMITH_TRACING=true'
-          ! kubectl exec deploy/studio-agent -- touch /app/written
+          if kubectl exec deploy/studio-agent -- touch /app/written; then echo "::error::the root filesystem can be written"; exit 1; fi
           kubectl exec deploy/studio-agent -- touch /app/.langgraph_api/written
       - run: helm upgrade studio-agent charts/studio-agent --wait --timeout 10m --reuse-values
       - if: failure()

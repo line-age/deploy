@@ -14,23 +14,16 @@ image:
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
-# Where store answers. Required. The Agent takes https, or http to a host name with no dot
-# (a Service in its own namespace): its token travels in a header.
+# Where store answers. Required. The Agent's token travels in a header, so it takes https, or
+# plain http only to a Service of its own cluster named with its namespace:
+# http://<service>.<namespace>.svc
 storeUrl: ""
 
-# A Secret you create, its keys named as the Agent reads them. Required.
-#   ANTHROPIC_API_KEY     the model. Required.
-#   STORE_TOKEN           read with every question; leave out for a store that takes none.
-#   STORE_CITE_TOKEN      a pipeline token of store's, for the one write: a finding a person
-#                         pressed Propose on. Left out: Propose is off.
-#   AGENT_OPENAI_API_KEY  the check whether a message is about the app. Left out: not asked.
-#   LANGSMITH_API_KEY     required with tracing.enabled.
+# A Secret you create. Required; the README lists its keys.
 existingSecret: ""
 
-# Search. It reads the journals through corpus and nothing else; with corpusUrl empty no
-# search is offered.
+# Search reads the journals through corpus and nothing else; with no address none is offered.
 search:
-  enabled: true
   corpusUrl: ""
 
 # Traces to LangSmith. A trace holds what the Agent read from store, so it is off unless
@@ -43,8 +36,8 @@ tracing:
   # Empty: LangSmith's own default.
   endpoint: ""
 
-# More settings by name, as the Agent's .env.example lists them (AGENT_MODEL, ...). A
-# tracing variable or LANGSMITH_PROJECT here fails the render: tracing has one switch.
+# More settings by name, as the Agent's .env.example lists them (AGENT_MODEL, ...). A name
+# this chart sets itself, or any LANGSMITH_ or LANGCHAIN_ name, fails the render.
 extraEnv: []
 #  - {name: AGENT_MODEL, value: "anthropic:claude-sonnet-5-5"}
 
@@ -52,14 +45,11 @@ extraEnv: []
 # store: guard it as store's database is. Off, every restart forgets every chat.
 persistence:
   enabled: true
-  existingClaim: ""
   storageClass: ""
-  accessModes: [ReadWriteOnce]
   size: 1Gi
 
-# Who may call the Agent: a list of NetworkPolicy peers. Empty admits nobody. It needs a
-# cluster network that enforces NetworkPolicy; where none does, the Service is open to every
-# pod in the cluster.
+# Who may call the Agent: a list of NetworkPolicy peers. Empty admits nobody. The README says
+# what this does and does not keep out.
 networkPolicy:
   enabled: true
   from: []

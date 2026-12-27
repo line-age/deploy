@@ -1,5 +1,5 @@
 {{- $p := .Values.persistence }}
-{{- if and $p.enabled (not $p.existingClaim) }}
+{{- if $p.enabled }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -7,10 +7,11 @@ metadata:
   labels:
     {{- include "studio-agent.labels" . | nindent 4 }}
   annotations:
+    # Every chat is on it: neither helm nor Argo CD removes it when it stops being rendered.
     helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
-  accessModes:
-    {{- toYaml $p.accessModes | nindent 4 }}
+  accessModes: [ReadWriteOnce]
   {{- with $p.storageClass }}
   storageClassName: {{ . }}
   {{- end }}
