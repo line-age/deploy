@@ -30,6 +30,7 @@ kubectl create secret generic studio-agent \
 | `STORE_CITE_TOKEN` | a pipeline token of store's, for the one write: a finding a person pressed Propose on, kept by store as a candidate claim. Left out, Propose is off |
 | `AGENT_OPENAI_API_KEY` | the early check whether a message is about the app. Left out, it is not asked |
 | `LANGSMITH_API_KEY` | required with `tracing.enabled` |
+| `LANGSMITH_AGENT_ID` | the agent traces are addressed to. Required with `tracing.enabled` when `tracing.agentId` is empty |
 
 ## Install
 
@@ -46,7 +47,7 @@ helm install studio-agent oci://ghcr.io/line-age/charts/studio-agent \
 | `existingSecret` | (required) | the Secret above |
 | `image.tag` | the chart's `appVersion` | pin a `deploy-<commit>`, the same as Studio's |
 | `search.corpusUrl` | `""` | Search reads the journals through corpus; with no address none is offered |
-| `tracing.enabled`, `.agentId`, `.environment`, `.endpoint` | `false`, `""`, `""`, `""` | traces to LangSmith, addressed to an agent in an environment |
+| `tracing.enabled`, `.agentId`, `.environment`, `.endpoint` | `false`, `""`, `""`, `""` | traces to LangSmith, addressed to an agent in an environment. With no `agentId` it is read from the Secret |
 | `extraEnv` | `[]` | other settings of the Agent by name; one this chart sets itself, or any `LANGSMITH_` or `LANGCHAIN_` name, fails the render |
 | `persistence.enabled`, `.size`, `.storageClass` | `true`, `1Gi`, `""` | the volume the chats are kept on |
 | `networkPolicy.enabled`, `.from` | `true`, `[]` | who may call the Agent; empty admits nobody |

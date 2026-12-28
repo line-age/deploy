@@ -31,6 +31,7 @@ search:
 # agent in an environment, never to a project.
 tracing:
   enabled: false
+  # Empty: read from existingSecret, key LANGSMITH_AGENT_ID.
   agentId: ""
   environment: ""
   # Empty: LangSmith's own default.

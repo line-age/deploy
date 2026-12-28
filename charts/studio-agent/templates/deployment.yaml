@@ -51,7 +51,12 @@ spec:
               value: {{ $t.enabled | quote }}
             {{- if $t.enabled }}
             - name: LANGSMITH_AGENT_ID
-              value: {{ required "tracing.agentId is required with tracing.enabled: the agent in LangSmith the traces are addressed to" $t.agentId | quote }}
+              {{- if $t.agentId }}
+              value: {{ $t.agentId | quote }}
+              {{- else }}
+              valueFrom:
+                secretKeyRef: {name: {{ include "studio-agent.secret" . }}, key: LANGSMITH_AGENT_ID}
+              {{- end }}
             - name: LANGSMITH_AGENT_ENVIRONMENT
               value: {{ required "tracing.environment is required with tracing.enabled: the environment the traces are filed under" $t.environment | quote }}
             {{- with $t.endpoint }}

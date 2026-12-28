@@ -26,5 +26,5 @@ search.corpusUrl is empty, so no search is offered.
 {{- end }}
 {{- if .Values.tracing.enabled }}
 
-Tracing is on: what the Agent reads from store goes to LangSmith, agent {{ .Values.tracing.agentId }}, environment {{ .Values.tracing.environment }}.
+Tracing is on: what the Agent reads from store goes to LangSmith, agent {{ .Values.tracing.agentId | default (printf "LANGSMITH_AGENT_ID of Secret %s" .Values.existingSecret) }}, environment {{ .Values.tracing.environment }}.
 {{- end }}

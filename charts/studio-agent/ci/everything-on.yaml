@@ -2,7 +2,6 @@ search:
   corpusUrl: https://corpus.example.org
 tracing:
   enabled: true
-  agentId: example-agent
   environment: staging
 extraEnv:
   - {name: AGENT_MODEL, value: "anthropic:claude-sonnet-5-5"}
