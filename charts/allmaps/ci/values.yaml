@@ -1,0 +1,17 @@
+# CI: the Secrets ci/postgis.yaml makes. The addresses are the Services' own names, so the
+# pods can reach each other with no Ingress or DNS to set up.
+image:
+  tag: deploy-5d401da
+urls:
+  editor: http://allmaps-editor.default.svc
+  viewer: http://allmaps-viewer.default.svc
+  rest: http://allmaps-rest.default.svc
+  annotations: http://allmaps-annotations.default.svc
+  live: http://allmaps-live.default.svc
+  tileserver: http://allmaps-tileserver.default.svc
+  preview: http://allmaps-preview.default.svc
+database:
+  existingSecret: allmaps-db
+auth:
+  existingSecret: allmaps-auth
+  cookieDomain: default.svc

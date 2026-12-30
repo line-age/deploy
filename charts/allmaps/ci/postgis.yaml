@@ -1,0 +1,49 @@
+# Test only: a throwaway PostGIS and the Secrets the chart reads, for installing the chart in
+# a kind cluster (CI and local checks). Not for any real deployment (L-0006).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: allmaps-db
+stringData:
+  DATABASE_URL: postgres://allmaps:allmaps@postgis:5432/allmaps
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: allmaps-auth
+stringData:
+  BETTER_AUTH_SECRET: ci-only-not-a-secret-ci-only-not-a-secret
+  LIVE_INTERNAL_TOKEN: ci-only-live-token
+  GITHUB_CLIENT_ID: ci-client
+  GITHUB_CLIENT_SECRET: ci-only
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgis
+spec:
+  selector: {app: postgis}
+  ports: [{port: 5432}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgis
+spec:
+  selector: {matchLabels: {app: postgis}}
+  template:
+    metadata:
+      labels: {app: postgis}
+    spec:
+      containers:
+        - name: postgis
+          image: postgis/postgis:17-3.5
+          env:
+            - {name: POSTGRES_USER, value: allmaps}
+            - {name: POSTGRES_PASSWORD, value: allmaps}
+            - {name: POSTGRES_DB, value: allmaps}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            # TCP: while it sets itself up it listens on the socket only.
+            exec: {command: [pg_isready, -h, 127.0.0.1, -U, allmaps]}
+            periodSeconds: 2

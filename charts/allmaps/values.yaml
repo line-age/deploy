@@ -1,0 +1,135 @@
+# Generic defaults only (controlplane L-0006, L-0009): no hostnames, secrets or
+# environment values. Whoever runs Lineage supplies those.
+#
+# Seven Deployments, each with an address of its own. The browser talks to all of them, so
+# all of them are published.
+
+# One tag for all seven images, because allmaps' CI publishes them together from one commit.
+# Required: `deploy-<commit>`, which exists only once all seven do.
+image:
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Each service's address as a browser sees it, origin only: https://editor.example.org.
+# All required. The Ingress hosts come from these. Pods use the same addresses to reach each
+# other (the Tile Server reads annotations, REST passes writes to Live), so they must resolve
+# and answer from inside the cluster too.
+urls:
+  editor: ""
+  viewer: ""
+  rest: ""
+  annotations: ""
+  live: ""
+  tileserver: ""
+  preview: ""
+
+# The PostGIS database. Required: a Secret you create, holding the connection URL.
+# PostGIS must already be installed in it unless its user may run CREATE EXTENSION postgis.
+database:
+  existingSecret: ""
+  # postgres://user:password@host:5432/dbname
+  urlKey: DATABASE_URL
+
+# Database migrations, run by a Job before each install and upgrade.
+migrations:
+  enabled: true
+  resources: {}
+
+auth:
+  # Required: a Secret you create with the keys below.
+  existingSecret: ""
+  # Signs the sessions. Changing it signs everyone out.
+  sessionSecretKey: BETTER_AUTH_SECRET
+  # REST proves itself to Live with this, 16 characters or more.
+  liveTokenKey: LIVE_INTERNAL_TOKEN
+  # The domain the session cookie is set on, e.g. allmaps.example.org. Required: the editor,
+  # REST and Live must all sit under it, or signing in does not carry from one to another.
+  # Everything else under it receives the cookie too, so give Allmaps a domain of its own.
+  cookieDomain: ""
+  cookiePrefix: allmaps
+  # Origins that may use a session, besides the editor's and the viewer's own.
+  extraTrustedOrigins: []
+  # The GitHub OAuth App people sign in with; its callback is urls.rest plus
+  # /auth/callback/github. Off: nobody can sign in, and nobody can edit.
+  github:
+    enabled: true
+    clientIdKey: GITHUB_CLIENT_ID
+    clientSecretKey: GITHUB_CLIENT_SECRET
+
+# The modern map under the warped ones: osm, esri-world-topo, esri-world-imagery or
+# protomaps (whose built-in key only works on allmaps.org).
+basemap: osm
+
+# Hours a browser may keep a tile or preview.
+browserCacheHours: 1
+
+# Any image.repository, replicaCount or resources below can be set per service.
+editor:
+  image: {repository: ghcr.io/line-age/allmaps-editor}
+  replicaCount: 1
+  resources: {}
+  #  requests: {cpu: 50m, memory: 128Mi}
+  #  limits: {memory: 512Mi}
+viewer:
+  image: {repository: ghcr.io/line-age/allmaps-viewer}
+  replicaCount: 1
+  resources: {}
+# Also runs the migrations.
+rest:
+  image: {repository: ghcr.io/line-age/allmaps-rest}
+  replicaCount: 1
+  resources: {}
+annotations:
+  image: {repository: ghcr.io/line-age/allmaps-annotations}
+  replicaCount: 1
+  resources: {}
+# Always one replica: people editing the same map see each other's changes through this one
+# process's memory. There is no replicaCount to set.
+live:
+  image: {repository: ghcr.io/line-age/allmaps-live}
+  resources: {}
+tileserver:
+  image: {repository: ghcr.io/line-age/allmaps-tileserver}
+  replicaCount: 1
+  resources: {}
+preview:
+  image: {repository: ghcr.io/line-age/allmaps-preview}
+  replicaCount: 1
+  resources: {}
+
+service:
+  type: ClusterIP
+  port: 80
+
+# One Ingress with a host for each of urls.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  tls: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  # The ubuntu user in ubuntu:24.04, which all seven images are built on.
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile: {type: RuntimeDefault}
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

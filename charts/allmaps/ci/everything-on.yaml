@@ -1,0 +1,10 @@
+auth:
+  extraTrustedOrigins: [https://other.example.org]
+rest:
+  replicaCount: 2
+ingress:
+  enabled: true
+  className: nginx
+  tls:
+    - secretName: allmaps-tls
+      hosts: [allmaps-editor.default.svc]

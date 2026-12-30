@@ -1,0 +1,15 @@
+Allmaps is installed as {{ include "allmaps.fullname" . }}. The Editor is at {{ .Values.urls.editor }}.
+
+{{ if .Values.auth.github.enabled -}}
+The GitHub OAuth App's callback must be exactly:
+  {{ .Values.urls.rest }}/auth/callback/github
+
+Anyone with a GitHub account who can reach the Editor can sign in and edit. Allmaps does not
+check teams.
+{{- else -}}
+auth.github.enabled is off, so nobody can sign in and nobody can edit.
+{{- end }}
+{{- if not .Values.ingress.enabled }}
+
+ingress.enabled is off: publish each of urls yourself. The browser needs all seven.
+{{- end }}

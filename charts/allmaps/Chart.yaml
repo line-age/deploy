@@ -1,0 +1,12 @@
+apiVersion: v2
+name: allmaps
+description: Self-hosted Allmaps - the Editor and Viewer, the REST, Annotations and Live APIs, the Tile Server and Preview
+type: application
+version: 0.1.0
+home: https://github.com/line-age/allmaps
+sources:
+  - https://github.com/line-age/allmaps
+  - https://github.com/line-age/deploy
+maintainers:
+  - name: line-age/team-deploy
+    url: https://github.com/orgs/line-age/teams/team-deploy
