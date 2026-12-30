@@ -1,0 +1,104 @@
+{{- range $name, $s := include "allmaps.services" . | fromYaml }}
+{{- $v := index $.Values $name }}
+{{- $url := include "allmaps.url" (dict "root" $ "service" $name) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "allmaps.fullname" $ }}-{{ $name }}
+  labels:
+    {{- include "allmaps.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  {{- if eq $name "live" }}
+  # Edits pass between people through one process's memory, so never two, not even while
+  # one replaces the other.
+  replicas: 1
+  strategy:
+    type: Recreate
+  {{- else }}
+  replicas: {{ $v.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "allmaps.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $name }}
+  template:
+    metadata:
+      {{- with $.Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "allmaps.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: {{ $name }}
+        {{- with $.Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "allmaps.serviceAccountName" $ }}
+      {{- include "allmaps.podCommon" $ | nindent 6 }}
+      containers:
+        - name: {{ $name }}
+          image: "{{ $v.image.repository }}:{{ include "allmaps.tag" $ }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          {{- with $s.command }}
+          command: {{ toJson . }}
+          {{- end }}
+          env:
+            {{- include "allmaps.commonEnv" $ | nindent 12 }}
+            {{- if $s.api }}
+            {{- include "allmaps.apiEnv" (dict "root" $ "service" $name) | nindent 12 }}
+            {{- end }}
+            {{- if $s.origin }}
+            # SvelteKit refuses form posts from any other origin.
+            - {name: ORIGIN, value: {{ $url | quote }}}
+            - {name: PUBLIC_BASEMAP, value: {{ $.Values.basemap | quote }}}
+            {{- end }}
+            {{- if eq $name "viewer" }}
+            # A whole annotation can arrive in the Viewer's address.
+            - {name: NODE_OPTIONS, value: --max-http-header-size=32768}
+            {{- end }}
+            {{- if $s.worker }}
+            # Cloudflare's cache, which workerd does not have outside Cloudflare.
+            - {name: USE_CACHE, value: "false"}
+            - {name: CLOUDFLARE_CACHE_HOURS, value: "0"}
+            - {name: BROWSER_CACHE_HOURS, value: {{ $.Values.browserCacheHours | quote }}}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            {{- toYaml $s.probe | nindent 12 }}
+            periodSeconds: 10
+          livenessProbe:
+            {{- toYaml $s.probe | nindent 12 }}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+          securityContext:
+            {{- toYaml $.Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml $v.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "allmaps.fullname" $ }}-{{ $name }}
+  labels:
+    {{- include "allmaps.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  type: {{ $.Values.service.type }}
+  ports:
+    - name: http
+      port: {{ $.Values.service.port }}
+      targetPort: http
+  selector:
+    {{- include "allmaps.selectorLabels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+{{- end }}

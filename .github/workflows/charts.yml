@@ -15,7 +15,7 @@ jobs:
             helm lint "$chart" -f "$chart/ci/values.yaml"
             helm template t "$chart" -f "$chart/ci/values.yaml" -f "$chart/ci/everything-on.yaml" > "/tmp/$(basename "$chart").yaml"
           done
-          docker run --rm -v /tmp:/d:ro ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary /d/store.yaml /d/studio.yaml
+          docker run --rm -v /tmp:/d:ro ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary /d/allmaps.yaml /d/store.yaml /d/studio.yaml
 
   # Installs the store chart in kind from the published images, with a throwaway PostGIS.
   install-store:
@@ -101,10 +101,27 @@ jobs:
       - if: failure()
         run: kubectl get pods -A; kubectl logs -l app.kubernetes.io/instance=studio --all-containers --tail=100 || true
 
+  # Installs the allmaps chart in kind from the published images, with a throwaway PostGIS. A
+  # map goes in through Live and comes out of Annotations; warping one needs somebody's image
+  # server, so that is not tested here.
+  install-allmaps:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+      - run: kubectl apply -f charts/allmaps/ci/postgis.yaml && kubectl rollout status deploy/postgis --timeout=300s
+      - run: helm install allmaps charts/allmaps --wait --timeout 10m -f charts/allmaps/ci/values.yaml -f charts/allmaps/ci/everything-on.yaml
+      - run: charts/allmaps/ci/test.sh
+      - run: helm upgrade allmaps charts/allmaps --wait --timeout 10m --reuse-values
+      - if: failure()
+        run: kubectl get pods,jobs -A; kubectl logs -l app.kubernetes.io/instance=allmaps --all-containers --prefix --tail=100 || true
+
   # main: publish each chart whose version isn't published yet, to oci://ghcr.io/line-age/charts.
   publish:
     if: github.event_name == 'push'
-    needs: [install-store, install-studio]
+    needs: [install-allmaps, install-store, install-studio]
     runs-on: ubuntu-latest
     permissions:
       contents: read

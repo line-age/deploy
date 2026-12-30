@@ -11,6 +11,7 @@ what it puts out, and what it depends on are described in the controlplane's
 | Chart | Runs |
 | --- | --- |
 | [`store`](charts/store) | the store API, its migrations, and optionally the QGIS project and county lines |
+| [`allmaps`](charts/allmaps) | self-hosted Allmaps: the Editor and Viewer, their APIs and migrations, the Tile Server and Preview |
 | [`studio`](charts/studio) | Studio's frontend, and the backend that signs people in with GitHub and stands in front of it |
 
 Charts are published to `oci://ghcr.io/line-age/charts/<chart>` from `main` when their

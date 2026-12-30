@@ -1,0 +1,12 @@
+{
+  "@context": "https://schemas.allmaps.org/map/2/context.json",
+  "type": "GeoreferencedMap",
+  "resource": {"id": "https://iiif.example.org/sheet", "type": "ImageService2", "width": 1000, "height": 800},
+  "gcps": [
+    {"resource": [0, 0], "geo": [-80.0, 40.0]},
+    {"resource": [1000, 0], "geo": [-79.0, 40.0]},
+    {"resource": [1000, 800], "geo": [-79.0, 39.2]}
+  ],
+  "resourceMask": [[0, 0], [1000, 0], [1000, 800], [0, 800]],
+  "transformation": {"type": "polynomial", "options": {"order": 1}}
+}
